@@ -1,7 +1,8 @@
 from inspect import getfullargspec, unwrap
 from functools import partial
 
-from django.template import Library
+from django import VERSION
+from django.template import Library, TemplateSyntaxError
 from django.template.library import TagHelperNode, parse_bits
 
 import cacheops
@@ -19,6 +20,15 @@ class CacheopsLibrary(Library):
         name = func.__name__
         params, varargs, varkw, defaults, kwonly, kwonly_defaults, _ = getfullargspec(unwrap(func))
 
+        # Django 6.1 moved context handling out of parse_bits().
+        context_kwargs = {}
+        if VERSION < (6, 1):
+            context_kwargs['takes_context'] = takes_context
+        elif takes_context:
+            if params[:1] != ['context']:
+                raise TemplateSyntaxError(f"'{name}' must have a first argument of 'context'")
+            params = params[1:]
+
         def _compile(parser, token):
             # content
             nodelist = parser.parse(('end' + name,))
@@ -28,7 +38,7 @@ class CacheopsLibrary(Library):
             bits = token.split_contents()[1:]
             args, kwargs = parse_bits(
                 parser, bits, params, varargs, varkw, defaults,
-                kwonly, kwonly_defaults, takes_context, name,
+                kwonly, kwonly_defaults, name=name, **context_kwargs,
             )
             return CachedNode(func, takes_context, args, kwargs, nodelist)
 

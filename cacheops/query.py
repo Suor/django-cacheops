@@ -371,11 +371,18 @@ class QuerySetMixin(object):
         return objs
 
     def invalidated_update(self, **kwargs):
-        clone = self._clone().nocache().select_related(None)
+        clone = self._clone().nocache()
+        of = clone.query.select_for_update_of
+        if of:
+            # Apply OF only to the locking read. An UPDATE subquery can drop
+            # the select_related() joins referenced by the lock targets.
+            clone.query.select_for_update = False
+        else:
+            clone = clone.select_related(None)
         clone._for_write = True  # affects routing
 
         with atomic(using=clone.db):
-            objects = list(clone.select_for_update())
+            objects = list(clone.select_for_update(of=of))
             rows = clone.update(**kwargs)
 
             # TODO: do not refetch objects but update with kwargs in simple cases?
