@@ -179,8 +179,14 @@ class BasicTests(BaseTestCase):
             list(Post.objects.filter(category=2).cache())
 
     def test_subquery(self):
-        categories = Category.objects.cache().filter(title='Django').only('id')
+        categories = Category.objects.cache().filter(title='Django').values('id')
         Post.objects.cache().filter(category__in=Subquery(categories)).count()
+
+    def test_extra_where(self):
+        from cacheops.tree import dnfs
+
+        posts = Post.objects.filter(visible=True)
+        self.assertEqual(dnfs(posts.extra(where=['1 = 1'])), dnfs(posts))
 
     def test_rawsql(self):
         Post.objects.cache().filter(category__in=RawSQL("select 1", ())).count()
