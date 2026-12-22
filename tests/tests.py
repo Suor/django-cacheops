@@ -11,6 +11,7 @@ from django.db import connection
 from django.db import DEFAULT_DB_ALIAS
 from django.test import override_settings
 from django.test.client import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.template import Context, Template
 from django.db.models import F, Count, Max, OuterRef, Sum, Subquery, Exists, Q
 from django.db.models.expressions import RawSQL
@@ -744,6 +745,22 @@ class IssueTests(BaseTestCase):
     @unittest.skipIf(connection.vendor != 'postgresql', "Only for PostgreSQL")
     def test_489(self):
         TaggedPost.objects.cache().filter(tags=[]).count()
+
+    @unittest.skipIf(connection.vendor != 'postgresql', "Only for PostgreSQL")
+    def test_515(self):
+        posts = Post.objects.filter(category__title='Django')
+        related = posts.select_related('category').select_for_update(of=('self', 'category'))
+        for qs, clause in [
+            (posts, 'FOR UPDATE'),
+            (posts.select_for_update(of=('self',)), 'FOR UPDATE OF "tests_post"'),
+            (related, 'FOR UPDATE OF "tests_post", "tests_category"'),
+        ]:
+            with self.subTest(clause=clause), CaptureQueriesContext(connection) as queries:
+                qs.invalidated_update(visible=False)
+                locks = [q['sql'] for q in queries
+                         if q['sql'].startswith('SELECT') and 'FOR UPDATE' in q['sql']]
+                self.assertEqual(len(locks), 1)
+                self.assertTrue(locks[0].endswith(clause), locks[0])
 
 
 class RelatedTests(BaseTestCase):
