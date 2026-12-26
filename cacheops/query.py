@@ -116,6 +116,10 @@ def cached_as(*samples, timeout=None, extra=None, lock=None, keep_fresh=False):
 
 
 def cached_view_as(*samples, **kwargs):
+    """
+    Caches a view with the same invalidation rules and options as cached_as().
+    Pass timeout in seconds to override the shortest timeout among the samples.
+    """
     return cached_view_fab(cached_as)(*samples, **kwargs)
 
 
