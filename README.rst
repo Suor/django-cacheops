@@ -264,12 +264,16 @@ caching, but only path of the request parameter is used to construct cache key:
 
     from cacheops import cached_view_as
 
-    @cached_view_as(News)
+    @cached_view_as(News, timeout=60)
     def news_index(request):
         # ...
         return render(...)
 
-You can pass ``timeout``, ``extra`` and several samples the same way as to ``@cached_as()``. Note that you can pass a function as ``extra``:
+Here ``timeout=60`` caches the response for up to 60 seconds. Changes to ``News``
+can still invalidate it sooner. If you omit ``timeout``, the view uses the shortest
+timeout configured for the supplied models or querysets.
+
+As with ``@cached_as()``, you can pass a function as ``extra``:
 
 .. code:: python
 
@@ -287,7 +291,7 @@ Class based views can also be cached:
     class NewsIndex(ListView):
         model = News
 
-    news_index = cached_view_as(News, ...)(NewsIndex.as_view())
+    news_index = cached_view_as(News, timeout=60)(NewsIndex.as_view())
 
 
 Invalidation
